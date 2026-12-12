@@ -5,6 +5,8 @@ import type { Script, Scene } from "~/server/generate-script";
 import { generateScript } from "~/server/generate-script";
 import type { VoiceProfile } from "~/server/generate-voiceover";
 import { sceneImage } from "~/lib/odyssey-frames";
+import { isOdysseyScript } from "~/lib/scene-art";
+import { TypographicFrame } from "~/components/TypographicFrame";
 import { useBackgroundMusic, detectEmotion, type MusicEmotion } from "~/hooks/useBackgroundMusic";
 import { useVideoExport } from "~/hooks/useVideoExport";
 import { saveFilm, type SavedFilm } from "~/components/FilmHistory";
@@ -558,6 +560,7 @@ export function AutoFilmPipeline({ onClose, savedFilm }: AutoFilmPipelineProps) 
   if (!script) return null;
 
   const currentScene = script.scenes[currentSceneIdx] ?? script.scenes[0];
+  const odyssey = isOdysseyScript(script);
   const sceneImg = sceneImage(currentScene.scene_number);
   const isPlaying = playerState === "playing";
   const isDone = playerState === "done";
@@ -709,11 +712,11 @@ export function AutoFilmPipeline({ onClose, savedFilm }: AutoFilmPipelineProps) 
               </div>
               {/* Title */}
               <h2 className="font-heading text-4xl font-extrabold text-white text-center px-8 leading-tight animate-[storyboard-fade-in_0.6s_ease-out_0.4s_both] sm:text-5xl">
-                The Odyssey
+                {odyssey ? "The Odyssey" : script.title}
               </h2>
               <div className="mt-4 h-px w-24 bg-gradient-to-r from-transparent via-gold/60 to-transparent animate-[storyboard-fade-in_0.6s_ease-out_0.5s_both]" />
               <h3 className="mt-4 font-heading text-2xl font-bold text-gold animate-[storyboard-fade-in_0.6s_ease-out_0.6s_both] sm:text-3xl">
-                {script.title}
+                {odyssey ? script.title : "A short film"}
               </h3>
               <p className="mt-6 max-w-md text-center text-sm italic text-gray-300 px-6 animate-[storyboard-fade-in_0.6s_ease-out_0.8s_both]">
                 {script.logline}
@@ -728,14 +731,20 @@ export function AutoFilmPipeline({ onClose, savedFilm }: AutoFilmPipelineProps) 
                 <img src="/logo.png" alt="Epikos" className="mx-auto mb-4 h-12 w-12 opacity-60" />
                 <p className="font-heading text-xs font-semibold tracking-[0.2em] text-gold/60 uppercase">An Epikos Production</p>
                 <h3 className="mt-4 font-heading text-2xl font-bold text-white">{script.title}</h3>
-                <p className="mt-1 text-sm text-gray-300">Adapted from The Odyssey by Homer</p>
+                <p className="mt-1 text-sm text-gray-300">
+                  {odyssey ? "Adapted from The Odyssey by Homer" : "Adapted from the submitted story"}
+                </p>
               </div>
               <div className="mt-8 w-full max-w-sm space-y-3 text-center animate-[storyboard-fade-in_0.6s_ease-out_0.5s_both]">
                 <div className="h-px w-full bg-gradient-to-r from-transparent via-gold/20 to-transparent" />
                 <p className="font-heading text-[10px] font-semibold tracking-[0.2em] text-gold/70 uppercase">Cast &amp; Crew</p>
                 <div className="space-y-1.5 text-xs text-gray-300">
-                  <p>Odysseus — AI Voice Synthesis</p>
-                  <p>Polyphemus — AI Voice Synthesis</p>
+                  {(odyssey
+                    ? ["Odysseus", "Polyphemus"]
+                    : [...new Set(script.scenes.flatMap((sc) => sc.dialogue.map((d) => d.character)))].slice(0, 3)
+                  ).map((name) => (
+                    <p key={name}>{name} — AI Voice Synthesis</p>
+                  ))}
                   <p>Original Score — Web Audio Orchestra</p>
                   <p>Directed by — Artificial Intelligence</p>
                 </div>
@@ -752,7 +761,14 @@ export function AutoFilmPipeline({ onClose, savedFilm }: AutoFilmPipelineProps) 
 
           {/* ── Scene Image ── */}
           {!isTitleCard && !isCredits && (
-          !imgErrors.has(currentScene.scene_number) ? (
+          !odyssey ? (
+            <TypographicFrame
+              sceneNumber={currentScene.scene_number}
+              location={currentScene.location}
+              title={script.title}
+              className={transitionScene ? "opacity-20" : "opacity-100"}
+            />
+          ) : !imgErrors.has(currentScene.scene_number) ? (
             <img
               src={sceneImg}
               alt={`Scene ${currentScene.scene_number}: ${currentScene.location}`}

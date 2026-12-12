@@ -5,6 +5,8 @@ import type { Script, Scene } from "~/server/generate-script";
 import { useVoiceover } from "~/hooks/useVoiceover";
 import type { VoiceProfile } from "~/server/generate-voiceover";
 import { sceneImage } from "~/lib/odyssey-frames";
+import { isOdysseyScript } from "~/lib/scene-art";
+import { TypographicFrame } from "~/components/TypographicFrame";
 
 interface StoryboardViewerProps {
   script: Script;
@@ -48,6 +50,7 @@ function resolveProfiles(dialogue: Array<{ character: string; line: string }>): 
 }
 
 export function StoryboardViewer({ script }: StoryboardViewerProps) {
+  const odyssey = isOdysseyScript(script);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
@@ -188,6 +191,8 @@ export function StoryboardViewer({ script }: StoryboardViewerProps) {
             <StoryboardCard
               key={scene.scene_number}
               scene={scene}
+              odyssey={odyssey}
+              title={script.title}
               isGenerated={generatedScenes.has(scene.scene_number)}
               isGlobalPlaying={globalPlayingScene === scene.scene_number}
               onPlayingChange={(playing) => {
@@ -201,7 +206,9 @@ export function StoryboardViewer({ script }: StoryboardViewerProps) {
       {/* ── Bottom info ── */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-300">
         <span>
-          🎬 Phase 3 live — voiceover playback via Web Speech API
+          {odyssey
+            ? "🎬 Phase 3 live — voiceover playback via Web Speech API"
+            : "🎬 Your story's scene art renders on export — storyboard frames are typographic for now"}
           {allGenerated && " | All scenes voiced"}
         </span>
         <span className="font-mono">{script.duration_estimate}</span>
@@ -230,12 +237,14 @@ function Spinner() {
 
 interface StoryboardCardProps {
   scene: Scene;
+  odyssey: boolean;
+  title: string;
   isGenerated: boolean;
   isGlobalPlaying: boolean;
   onPlayingChange: (playing: boolean) => void;
 }
 
-function StoryboardCard({ scene, isGenerated, isGlobalPlaying, onPlayingChange }: StoryboardCardProps) {
+function StoryboardCard({ scene, odyssey, title, isGenerated, isGlobalPlaying, onPlayingChange }: StoryboardCardProps) {
   const [imgError, setImgError] = useState(false);
 
   const voiceProfiles = resolveProfiles(scene.dialogue);
@@ -308,7 +317,13 @@ function StoryboardCard({ scene, isGenerated, isGlobalPlaying, onPlayingChange }
       }`}>
         {/* Thumbnail */}
         <div className="relative aspect-video w-full overflow-hidden bg-navy">
-          {!imgError ? (
+          {!odyssey ? (
+            <TypographicFrame
+              sceneNumber={scene.scene_number}
+              location={scene.location}
+              title={title}
+            />
+          ) : !imgError ? (
             <img
               src={sceneImage(scene.scene_number)}
               alt={`Scene ${scene.scene_number}: ${scene.location}`}

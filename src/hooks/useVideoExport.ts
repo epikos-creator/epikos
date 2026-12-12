@@ -3,6 +3,7 @@
 import { useRef, useCallback, useState } from "react";
 import type { Script, Scene } from "~/server/generate-script";
 import { sceneImage } from "~/lib/odyssey-frames";
+import { drawTypographicFrame, isOdysseyScript } from "~/lib/scene-art";
 
 interface VideoExportState {
   status: "idle" | "recording" | "processing" | "done" | "error";
@@ -34,6 +35,7 @@ export function useVideoExport(script: Script | null) {
     
     // Capture script in a local constant for type narrowing
     const s = script;
+    const odyssey = isOdysseyScript(s);
 
     abortRef.current = false;
     setExportState({ status: "recording", progress: 0 });
@@ -111,10 +113,10 @@ export function useVideoExport(script: Script | null) {
     };
 
     try {
-      // Preload images
-      await Promise.all(
-        s.scenes.map((sc) => loadImage(sc.scene_number))
-      );
+      // Preload images (only the Odyssey demo has them)
+      if (odyssey) {
+        await Promise.all(s.scenes.map((sc) => loadImage(sc.scene_number)));
+      }
     } catch (err: any) {
       setExportState({ status: "error", progress: 0, error: err?.message || "Image load failed" });
       recorder.stop();
@@ -214,7 +216,11 @@ export function useVideoExport(script: Script | null) {
       
       ctx.fillStyle = "rgba(180,180,180,0.8)";
       ctx.font = "16px Inter, serif";
-      ctx.fillText("Adapted from The Odyssey by Homer", 960, 500 - scrollY);
+      ctx.fillText(
+        odyssey ? "Adapted from The Odyssey by Homer" : "Adapted from the submitted story",
+        960,
+        500 - scrollY
+      );
       
       // Divider
       ctx.strokeStyle = "rgba(209,169,92,0.3)";
@@ -228,10 +234,11 @@ export function useVideoExport(script: Script | null) {
       ctx.font = "600 14px Cinzel, serif";
       ctx.fillText("CAST & CREW", 960, 570 - scrollY);
       
+      const cast = odyssey
+        ? ["Odysseus", "Polyphemus", "Eurylochus"]
+        : [...new Set(s.scenes.flatMap((sc) => sc.dialogue.map((d) => d.character)))].slice(0, 4);
       const credits = [
-        "Odysseus — AI Voice Synthesis",
-        "Polyphemus — AI Voice Synthesis",
-        "Eurylochus — AI Voice Synthesis",
+        ...cast.map((name) => `${name} — AI Voice Synthesis`),
         "",
         "Original Score — Web Audio Orchestra",
         "Directed by — Artificial Intelligence",
@@ -247,12 +254,8 @@ export function useVideoExport(script: Script | null) {
       });
     }
 
-    // Draw function for a single scene
-    function drawScene(scene: Scene, progress: number, alpha: number = 1) {
-      ctx.clearRect(0, 0, 1920, 1080);
-      
-      ctx.globalAlpha = alpha;
-
+    // Background layer: the Odyssey still, or a typographic frame for any other story
+    function drawSceneBase(scene: Scene, progress: number) {
       const img = imageCache.get(scene.scene_number);
       if (img) {
         // Draw image with slight scale animation
@@ -263,9 +266,23 @@ export function useVideoExport(script: Script | null) {
         const iy = (1080 - ih) / 2;
         ctx.drawImage(img, ix, iy, iw, ih);
       } else {
-        // Fallback gradient
-        fillBackground();
+        drawTypographicFrame(ctx, {
+          sceneNumber: scene.scene_number,
+          location: scene.location,
+          title: s.title,
+          width: 1920,
+          height: 1080,
+        });
       }
+    }
+
+    // Draw function for a single scene
+    function drawScene(scene: Scene, progress: number, alpha: number = 1) {
+      ctx.clearRect(0, 0, 1920, 1080);
+      
+      ctx.globalAlpha = alpha;
+
+      drawSceneBase(scene, progress);
 
       // Vignette
       const vignetteGrad = ctx.createRadialGradient(960, 540, 400, 960, 540, 1100);
@@ -386,12 +403,9 @@ export function useVideoExport(script: Script | null) {
           ctx.globalCompositeOperation = "source-over";
           const nextAlpha = t;
           // Draw next scene with alpha
-          const nextImg = imageCache.get(nextScene.scene_number);
-          if (nextImg) {
-            ctx.globalAlpha = nextAlpha;
-            ctx.drawImage(nextImg, 0, 0, 1920, 1080);
-            ctx.globalAlpha = 1;
-          }
+          ctx.globalAlpha = nextAlpha;
+          drawSceneBase(nextScene, 0);
+          ctx.globalAlpha = 1;
           
           const overallProgress = Math.round((elapsedMs / estimatedTotalMs) * 100);
           elapsedMs += frameInterval;

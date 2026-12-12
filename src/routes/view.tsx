@@ -2,6 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { getSharedFilm } from "~/server/share-film";
 import type { Script } from "~/server/share-film";
+import { sceneImage } from "~/lib/odyssey-frames";
+import { isOdysseyScript } from "~/lib/scene-art";
+import { TypographicFrame } from "~/components/TypographicFrame";
 
 export const Route = createFileRoute("/view")({
   component: SharedFilmView,
@@ -118,14 +121,22 @@ function SharedFilmView() {
             >
               {/* Scene image */}
               <div className="relative aspect-video w-full bg-navy/50">
-                <img
-                  src={sceneImage(scene.scene_number)}
-                  alt={`Scene ${scene.scene_number}: ${scene.location}`}
-                  className="h-full w-full object-cover"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).style.display = "none";
-                  }}
-                />
+                {isOdysseyScript(film) ? (
+                  <img
+                    src={sceneImage(scene.scene_number)}
+                    alt={`Scene ${scene.scene_number}: ${scene.location}`}
+                    className="h-full w-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).style.display = "none";
+                    }}
+                  />
+                ) : (
+                  <TypographicFrame
+                    sceneNumber={scene.scene_number}
+                    location={scene.location}
+                    title={film.title}
+                  />
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-navy/80 via-transparent to-transparent" />
                 {/* Scene number badge */}
                 <div className="absolute left-4 top-4 flex h-10 w-10 items-center justify-center rounded-lg bg-gold/20 ring-1 ring-gold/30">
